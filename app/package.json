@@ -17,10 +17,12 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "asarUnpack": ["generator_runner.py"],
     "files": [
       "main.js",
       "preload.js",
       "generator.js",
+      "generator_runner.py",
       "package.json"
     ],
     "extraResources": [

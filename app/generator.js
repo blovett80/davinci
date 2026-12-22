@@ -1,6 +1,6 @@
 // The local script is chosen at launch. No command, path or project data
 // is accepted from a renderer.
-const { spawn, spawnSync } = require('node:child_process')
+const { spawn } = require('node:child_process')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 let active = null
@@ -14,7 +14,8 @@ function run(script, timeout) {
   return new Promise((resolve, reject) => {
     const windows = process.platform === 'win32'
     const python = windows ? 'python' : 'python3'
-    const child = spawn(python, ['-I', '-X', 'utf8', script], {
+    const runner = path.join(__dirname, 'generator_runner.py').replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2')
+    const child = spawn(python, ['-I', '-X', 'utf8', runner, script], {
       windowsHide: true, detached: !windows, stdio: ['ignore', 'pipe', 'ignore'],
     })
     // A descendant can inherit the pipe and delay close even after Python exits.
@@ -28,13 +29,7 @@ function run(script, timeout) {
       reject(new Error('Generator failed'))
       child.stdout.destroy()
       if (!child.pid) return
-      if (windows) {
-        if (child.exitCode !== null || child.signalCode !== null) return
-        const taskkill = path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'taskkill.exe')
-        spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
-          stdio: 'ignore', windowsHide: true, timeout: 2000,
-        })
-      } else {
+      if (!windows) {
         try {
           process.kill(-child.pid, 'SIGKILL')
           return

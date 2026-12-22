@@ -452,6 +452,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit())
 
   app.on('will-quit', () => {
+    require('./generator').stopGenerator()
     if (server) server.kill('SIGTERM')
   })
 }

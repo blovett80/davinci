@@ -70,6 +70,7 @@ export function Editor({ projectID }: { projectID: string }) {
   const stageRef = useRef<HTMLDivElement>(null)
   const sessionRef = useRef<Session | null>(null)
 
+  const [generating, setGenerating] = useState(false)
   const [doc, setDoc] = useState<Document | null>(null)
   const [project, setProject] = useState<ProjectDoc | null>(null)
   const [stripOpen, setStripOpen] = useFilmstripOpen()
@@ -245,6 +246,26 @@ export function Editor({ projectID }: { projectID: string }) {
    * is never what anyone wants) and centred on `at`, a screen point, or on the
    * canvas centre.
    */
+  const generateImage = async () => {
+    const generate = window.davinciApp?.generateImage
+    const target = sessionRef.current
+    if (!generate || !target || generating) return
+    setGenerating(true)
+    try {
+      const result = await generate()
+      if (!result || sessionRef.current !== target) return
+      const type = /\.png$/i.test(result.name) ? 'image/png' : /\.webp$/i.test(result.name) ? 'image/webp' : 'image/jpeg'
+      const file = new File([new Uint8Array(result.data)], result.name, { type })
+      const bitmap = await createImageBitmap(file)
+      bitmap.close()
+      if (sessionRef.current === target) await addImageFiles([file])
+    } catch {
+      notify({ kind: 'error', text: '无法生成图片，请检查生成器设置。' })
+    } finally {
+      setGenerating(false)
+    }
+  }
+
   const addImageFiles = async (files: File[], at?: { x: number; y: number }) => {
     if (viewOnly) return
     const ed = sessionRef.current?.editor
@@ -498,6 +519,13 @@ export function Editor({ projectID }: { projectID: string }) {
                   libraryOpen={libraryOpen}
                   onToggleLibrary={() => { setPaletteOpen(false); setBackgroundFor(null); setReplaceFor(null); setLibraryOpen((v) => !v) }}
                 >
+                  {window.davinciApp?.generateImage && (
+                    <button className="icon-btn" disabled={generating} title="生成图片" aria-label="生成图片" onClick={() => void generateImage()}>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d="M12 3 14.5 9.5 21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z" />
+                      </svg>
+                    </button>
+                  )}
                   <button className="icon-btn" data-palette-toggle aria-label="配色" title="配色" aria-pressed={paletteOpen} onClick={() => { setLibraryOpen(false); setReplaceFor(null); setBackgroundFor(null); setPaletteOpen((v) => !v) }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><circle cx="8" cy="9" r="1.5" /><circle cx="15" cy="8" r="1.5" /><circle cx="7" cy="15" r="1.5" /><path d="M20 16h-5l-2 5" /></svg>
                   </button>

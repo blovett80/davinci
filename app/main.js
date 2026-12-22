@@ -136,7 +136,10 @@ function windowOptions() {
     // macOS 不要单独的标题栏：页面铺到窗口顶上。
     ...(isMac ? { titleBarStyle: 'hidden', trafficLightPosition: TRAFFIC_LIGHTS } : {}),
     // 首页的引导要用的几样（装命令行工具、装 skill）由它交给页面。
-    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: process.env.DAVINCI_IMAGE_GENERATOR ? ['--image-generator'] : [],
+    },
   }
 }
 
@@ -339,6 +342,18 @@ async function setupStatus() {
   const skill = linkTarget(path.join(os.homedir(), '.claude', 'skills', 'davinci')) === skillDir
   return { cli, skill }
 }
+
+ipcMain.handle('image:generate', async (event) => {
+  const frame = event.senderFrame
+  if (!frame || frame !== event.sender.mainFrame || !baseURL ||
+      new URL(frame.url).origin !== new URL(baseURL).origin) return null
+  try {
+    return await require('./generator').generate(process.env.DAVINCI_IMAGE_GENERATOR)
+  } catch {
+    // Don't forward child output, paths or stack traces to the page.
+    throw new Error('Image generation failed')
+  }
+})
 
 ipcMain.handle('setup:status', () => setupStatus())
 ipcMain.handle('setup:cli', () => installCLI())

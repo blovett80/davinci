@@ -16,6 +16,7 @@ declare global {
   interface Window {
     davinciApp?: {
       platform: string
+      generateImage?(): Promise<{ name: string; data: Uint8Array } | null>
       setupStatus(): Promise<Setup>
       installCLI(): Promise<Result>
       installSkill(): Promise<Result>

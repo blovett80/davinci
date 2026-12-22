@@ -152,3 +152,22 @@ davinci -p P -b 1 render --clipboard
 ## 许可证
 
 [Apache License 2.0](LICENSE)
+
+### 可选的桌面图片生成器
+
+在 macOS 上启动桌面版之前，把 `DAVINCI_IMAGE_GENERATOR` 设为可信 Python 脚本的绝对路径。例如：
+
+```sh
+DAVINCI_IMAGE_GENERATOR="$HOME/PixelStudio/generate.py" ./start.sh app-dev
+```
+
+在作品编辑器里点击星形按钮「生成图片」。脚本使用 Python 3 运行，不接收作品内容或命令行参数。成功时只向标准输出写一行，内容为脚本所在文件夹内 PNG、JPEG 或 WebP 图片的绝对路径（最大 32 MiB）。取消时正常退出，不输出内容。脚本的运行时间上限为 15 分钟。图片作为新图层插入，可撤销。不设置环境变量时按钮不显示。浏览器版不提供这个功能。
+
+离线测试：将一张图片命名为 test.png，放在脚本旁边，并用下面的脚本测试插入和撤销。
+
+```python
+from pathlib import Path
+print(Path(__file__).with_name("test.png"))
+```
+
+运行 `node --test app/generator.test.js` 可以检查路径限制、取消、重复请求和错误处理。

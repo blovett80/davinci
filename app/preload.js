@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('davinciApp', {
   platform: process.platform,
+  ...(process.argv.includes('--image-generator')
+    ? { generateImage: () => ipcRenderer.invoke('image:generate') } : {}),
   setupStatus: () => ipcRenderer.invoke('setup:status'),
   installCLI: () => ipcRenderer.invoke('setup:cli'),
   installSkill: () => ipcRenderer.invoke('setup:skill'),

@@ -113,3 +113,20 @@ image.write_bytes(b"fixture")
 print(image)`)
   assert.equal((await generate(script, 2000)).name, 'result.png')
 })
+
+test('forked children cannot write to or delay the parent result', { skip: process.platform === 'win32' }, async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'davinci fork '))
+  t.after(() => fs.rm(dir, { recursive: true }))
+  const script = path.join(dir, 'generate.py')
+  await fs.writeFile(script, `import os, time
+from pathlib import Path
+image = Path(__file__).with_name("result.png")
+image.write_bytes(b"fixture")
+if os.fork() == 0:
+    print("unrelated child output", flush=True)
+    time.sleep(4)
+    os._exit(0)
+os.write(1, b"raw output")
+print(image)`)
+  assert.equal((await generate(script, 2000)).name, 'result.png')
+})

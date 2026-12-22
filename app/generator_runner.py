@@ -46,5 +46,14 @@ result = os.dup(1)
 with open(os.devnull, "wb") as sink:
     os.dup2(sink.fileno(), 1)
 sys.stdout = sys.__stdout__ = os.fdopen(result, "w", encoding="utf-8")
+if hasattr(os, "register_at_fork"):
+    # A fork without exec keeps even non-inheritable descriptors. Replace
+    # only the child's result handle, leaving the parent's stream untouched.
+    def discard_child_output():
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), result, inheritable=False)
+
+    os.register_at_fork(after_in_child=discard_child_output)
+
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")

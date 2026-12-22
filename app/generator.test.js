@@ -58,3 +58,33 @@ test('deadline and shutdown terminate a stubborn generator and release busy', as
   await fs.writeFile(script, '')
   assert.equal(await generate(script), null)
 })
+
+test('inherited stdout cannot hold the generator busy after shutdown or timeout', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'davinci helper '))
+  t.after(() => fs.rm(dir, { recursive: true }))
+  const script = path.join(dir, 'generate.py')
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
+  for (const shutdown of [true, false]) {
+    const marker = path.join(dir, String(shutdown))
+    await fs.writeFile(script, `import subprocess, sys
+from pathlib import Path
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(6)"])
+Path(__file__).with_name("${shutdown}").write_text(str(child.pid))`)
+    const pending = assert.rejects(generate(script, shutdown ? 5000 : 1200), /Generator failed/)
+    const start = Date.now()
+    while (!require('node:fs').existsSync(marker) && Date.now() - start < 1000) await delay(20)
+    const pid = Number(await fs.readFile(marker, 'utf8'))
+    if (shutdown) require('./generator').stopGenerator()
+    await pending
+    assert.ok(Date.now() - start < 3500)
+    if (process.platform !== 'win32') {
+      for (let i = 0; i < 50; i++) {
+        try { process.kill(pid, 0) } catch { break }
+        await delay(20)
+      }
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+    }
+    await fs.writeFile(script, '')
+    assert.equal(await generate(script), null)
+  }
+})

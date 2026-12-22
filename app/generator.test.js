@@ -107,11 +107,18 @@ test('generator output completes independently of a background helper', async t 
   const script = path.join(dir, 'generate.py')
   await fs.writeFile(script, `import subprocess, sys
 from pathlib import Path
-subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+Path(__file__).with_name("helper.pid").write_text(str(child.pid))
 image = Path(__file__).with_name("result.png")
 image.write_bytes(b"fixture")
 print(image)`)
   assert.equal((await generate(script, 2000)).name, 'result.png')
+  const pid = Number(await fs.readFile(path.join(dir, 'helper.pid'), 'utf8'))
+  assert.ok(Number.isSafeInteger(pid) && pid > 0)
+  for (let i = 0; i < 50 && !(await terminated(pid)); i++) {
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  assert.ok(await terminated(pid), 'successful generation left a helper running')
 })
 
 test('forked children cannot write to or delay the parent result', { skip: process.platform === 'win32' }, async t => {

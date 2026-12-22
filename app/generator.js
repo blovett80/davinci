@@ -28,6 +28,9 @@ function run(script, timeout) {
       clearTimeout(timer)
       reject(new Error('Generator failed'))
       child.stdout.destroy()
+      stopProcesses()
+    }
+    function stopProcesses() {
       if (!child.pid) return
       if (!windows) {
         try {
@@ -35,7 +38,7 @@ function run(script, timeout) {
           return
         } catch { /* The group may already have exited. */ }
       }
-      child.kill('SIGKILL')
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
     }
 
     const chunks = []
@@ -50,6 +53,9 @@ function run(script, timeout) {
     child.once('close', code => {
       if (active !== cancel) return
       if (code !== 0) return cancel()
+      // The isolated group belongs to this request. A successful script
+      // can leave helpers running even after its private result pipe closes.
+      if (!windows) stopProcesses()
       active = null
       clearTimeout(timer)
       resolve(Buffer.concat(chunks).toString('utf8').trim())

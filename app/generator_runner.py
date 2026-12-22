@@ -43,15 +43,16 @@ if os.name == "nt":
 # Python writes to a private, non-inheritable duplicate. Other programs
 # inherit the null device for stdout, so their lifetime cannot delay EOF.
 result = os.dup(1)
-with open(os.devnull, "wb") as sink:
-    os.dup2(sink.fileno(), 1)
+# Reserve this descriptor before running user code. The fork hook must
+# work even if the script has exhausted its file descriptor limit.
+null_fd = os.open(os.devnull, os.O_WRONLY)
+os.dup2(null_fd, 1)
 sys.stdout = sys.__stdout__ = os.fdopen(result, "w", encoding="utf-8")
 if hasattr(os, "register_at_fork"):
     # A fork without exec keeps even non-inheritable descriptors. Replace
     # only the child's result handle, leaving the parent's stream untouched.
     def discard_child_output():
-        with open(os.devnull, "wb") as sink:
-            os.dup2(sink.fileno(), result, inheritable=False)
+        os.dup2(null_fd, result, inheritable=False)
 
     os.register_at_fork(after_in_child=discard_child_output)
 

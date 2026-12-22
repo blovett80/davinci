@@ -118,10 +118,19 @@ test('forked children cannot write to or delay the parent result', { skip: proce
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'davinci fork '))
   t.after(() => fs.rm(dir, { recursive: true }))
   const script = path.join(dir, 'generate.py')
-  await fs.writeFile(script, `import os, time
+  await fs.writeFile(script, `import errno, os, resource, time
 from pathlib import Path
 image = Path(__file__).with_name("result.png")
 image.write_bytes(b"fixture")
+# Ensure the child hook works without allocating a file descriptor.
+soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+resource.setrlimit(resource.RLIMIT_NOFILE, (min(soft, 64) if soft >= 0 else 64, hard))
+try:
+    while True:
+        os.open(os.devnull, os.O_RDONLY)
+except OSError as exc:
+    if exc.errno != errno.EMFILE:
+        raise
 if os.fork() == 0:
     print("unrelated child output", flush=True)
     time.sleep(4)
